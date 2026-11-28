@@ -1402,6 +1402,25 @@ skipped rather than quietly passing it.
 - [ ] A hand-edited `_default.conf` naming `/etc/nginx/certs` lets the host's
       nginx start after the move, and is back as written after
       `lerd php:runtime container`
+- [ ] Before switching redis, note `INFO keyspace` and copy
+      `~/.local/share/lerd/data/redis` aside. `lerd service runtime redis native`
+      prints the saved and loaded key counts per database and they agree,
+      `lerd status` shows `redis v<brew version> (host)`, and the container's
+      `dump.rdb` is byte for byte the one it saved (`shasum`)
+- [ ] With redis native, `redis-cli -p <published port> ping` answers on both
+      `127.0.0.1` and `::1`, a native PHP site using redis answers **200** and
+      its Horizon keeps processing, and from inside a FrankenPHP or FPM
+      container a connection to `lerd-redis:6379` reaches the host's redis
+      (same `run_id` as `redis-cli -p <published port> INFO server`)
+- [ ] With redis native, `lerd doctor` lists it under **Host services**, and
+      `lerd service restart redis` and `lerd stop && lerd start` bring it back
+      on the host, not in its container
+- [ ] Write a key while native, then `lerd service runtime redis container`:
+      the key is in the container, the container's previous file is kept as
+      `dump.rdb.before-native-<time>`, and `lerd status` shows the container
+      version again
+- [ ] With another process holding `127.0.0.1:6379`, the switch to native is
+      refused before the container is stopped, naming the `lsof` to find it
 
 ## Phase 15 — plugins
 

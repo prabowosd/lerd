@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/geodro/lerd/internal/config"
+	"github.com/geodro/lerd/internal/hostservice"
 	"github.com/geodro/lerd/internal/podman"
 	"github.com/geodro/lerd/internal/portforward"
 )
@@ -79,8 +80,25 @@ func init() {
 	podman.RemoveContainerUnitFn = mgr.RemoveContainerUnit
 	// Keep launchd plists in sync when WriteQuadletDiff updates a .container file.
 	podman.AfterQuadletWriteFn = func(name, content string) error {
+		if svc := strings.TrimPrefix(name, "lerd-"); hostservice.Active(svc) {
+			return mgr.writeHostServiceUnit(svc, content)
+		}
 		return mgr.WriteContainerUnit(name, content)
 	}
+}
+
+// writeHostServiceUnit writes the host unit for a service placed on the host in
+// place of its container's plist. The quadlet stays as the container's shape,
+// so every rewrite of it heals the host unit instead of reverting it.
+func (m *darwinServiceManager) writeHostServiceUnit(svc, quadlet string) error {
+	if err := hostservice.WriteConfig(svc, quadlet); err != nil {
+		return fmt.Errorf("writing the host config for %s: %w", svc, err)
+	}
+	unit, err := hostservice.Unit(svc, quadlet)
+	if err != nil {
+		return err
+	}
+	return m.WriteServiceUnit("lerd-"+svc, unit)
 }
 
 // plistArgs parses the ProgramArguments array from a plist file and returns

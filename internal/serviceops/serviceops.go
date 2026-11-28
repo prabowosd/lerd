@@ -20,6 +20,7 @@ import (
 	"github.com/geodro/lerd/internal/config"
 	"github.com/geodro/lerd/internal/feedback"
 	"github.com/geodro/lerd/internal/freeport"
+	"github.com/geodro/lerd/internal/hostservice"
 	"github.com/geodro/lerd/internal/imagepull"
 	"github.com/geodro/lerd/internal/imgledger"
 	"github.com/geodro/lerd/internal/platform"
@@ -33,6 +34,10 @@ func init() {
 	// lag (especially on launchd) and would omit a just-started engine or keep
 	// a just-stopped one in the host list.
 	config.ServiceRunning = func(name string) bool {
+		if hostservice.Active(name) {
+			status, _ := podman.UnitStatus("lerd-" + name)
+			return status == "active"
+		}
 		ok, _ := podman.ContainerRunning("lerd-" + name)
 		return ok
 	}

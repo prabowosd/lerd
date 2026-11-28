@@ -87,6 +87,7 @@ func NewServiceCmd() *cobra.Command {
 	cmd.AddCommand(newServiceUnpinCmd())
 	cmd.AddCommand(newServicePortCmd())
 	cmd.AddCommand(newServiceDomainCmd())
+	cmd.AddCommand(newServiceRuntimeCmd())
 
 	return cmd
 }

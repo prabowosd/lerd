@@ -13,6 +13,7 @@ import (
 	"github.com/geodro/lerd/internal/config"
 	"github.com/geodro/lerd/internal/dns"
 	"github.com/geodro/lerd/internal/feedback"
+	"github.com/geodro/lerd/internal/hostservice"
 	"github.com/geodro/lerd/internal/lifecycle"
 	"github.com/geodro/lerd/internal/nativephp"
 	phpPkg "github.com/geodro/lerd/internal/php"
@@ -264,10 +265,7 @@ func runStatus(_ *cobra.Command, _ []string) error {
 		}
 		installedCount++
 		status, _ := services.Mgr.UnitStatus(unit)
-		label := svc
-		if ver := podman.ServiceVersionLabel(podman.InstalledImage(unit)); ver != "" {
-			label = svc + " " + ver
-		}
+		label := serviceStatusLabel(svc, unit)
 		if status == "inactive" && config.ServiceIsIdleSuspended(svc) {
 			paused2(label)
 			continue
@@ -520,4 +518,20 @@ func certExpiry(path string) (time.Time, error) {
 		return time.Time{}, err
 	}
 	return parsed.NotAfter, nil
+}
+
+// serviceStatusLabel names a service with its version, and says so when it runs
+// on the host, the way nginx reads "nginx (host)".
+func serviceStatusLabel(svc, unit string) string {
+	image := podman.InstalledImage(unit)
+	if hostservice.Active(svc) {
+		if v := hostservice.Version(svc, image); v != "" {
+			return svc + " v" + v + " (host)"
+		}
+		return svc + " (host)"
+	}
+	if ver := podman.ServiceVersionLabel(image); ver != "" {
+		return svc + " " + ver
+	}
+	return svc
 }

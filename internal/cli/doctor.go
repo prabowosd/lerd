@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/geodro/lerd/internal/config"
 	"github.com/geodro/lerd/internal/dns"
 	"github.com/geodro/lerd/internal/feedback"
+	"github.com/geodro/lerd/internal/hostservice"
 	"github.com/geodro/lerd/internal/nativephp"
 	"github.com/geodro/lerd/internal/origin"
 	phpPkg "github.com/geodro/lerd/internal/php"
@@ -739,6 +741,18 @@ func runDoctorInto(w io.Writer, useColor bool) (DoctorReport, error) {
 		}
 	}
 
+	if names := config.ServicesOnHost(); len(names) > 0 {
+		section = "Host services"
+		fmt.Fprintln(w, "\n[Host services]")
+		for _, name := range names {
+			if msg, fix := hostServiceProblem(name); msg != "" {
+				fail(name+" (host)", msg, fix)
+			} else {
+				ok(name + " (host) answers, and containers reach it as lerd-" + name)
+			}
+		}
+	}
+
 	// ── Version Info ─────────────────────────────────────────────────────────
 	section = "Version Info"
 	fmt.Fprintln(w, "\n[Version Info]")
@@ -846,4 +860,49 @@ func phpMountsFinding(stale []string) (string, bool) {
 		return "", false
 	}
 	return "mounts folders that no longer exist, so PHP-FPM cannot start: " + strings.Join(stale, ", "), true
+}
+
+// hostServiceProblem checks a service placed on the host: it answers where its
+// container published, the relay containers dial reaches it, and the shared
+// hosts file names it. Returns the problem and its fix, or "" when healthy.
+func hostServiceProblem(name string) (msg, fix string) {
+	if !hostservice.Supported(name) {
+		return "placed on the host, which this lerd cannot run", "lerd service runtime " + name + " container"
+	}
+	quadlet, err := hostservice.InstalledQuadlet(name)
+	if err != nil {
+		return err.Error(), "lerd service runtime " + name + " container"
+	}
+	addr, err := hostservice.Addr(quadlet)
+	if err != nil {
+		return err.Error(), "lerd service reinstall " + name
+	}
+	if err := hostservice.Ping(addr); err != nil {
+		return "does not answer at " + addr + ": " + err.Error(), "lerd service restart " + name + " (log: ~/Library/Logs/lerd/lerd-" + name + ".log)"
+	}
+	if relay, _ := hostservice.Relay(quadlet); relay != "" {
+		listen, _, _ := strings.Cut(relay, "=")
+		if err := hostservice.Ping(listen); err != nil {
+			return "the relay containers dial (" + listen + ") does not answer: " + err.Error(), "lerd service restart " + name
+		}
+	}
+	if !hostsFileNames("lerd-" + name) {
+		return "the containers' hosts file does not name lerd-" + name, "lerd start (it rewrites the hosts file)"
+	}
+	return "", ""
+}
+
+// hostsFileNames reports whether the shared container hosts file maps host.
+func hostsFileNames(host string) bool {
+	data, err := os.ReadFile(config.ContainerHostsFile())
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		f := strings.Fields(line)
+		if len(f) >= 2 && slices.Contains(f[1:], host) {
+			return true
+		}
+	}
+	return false
 }

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/geodro/lerd/internal/config"
+	"github.com/geodro/lerd/internal/hostservice"
 	"github.com/geodro/lerd/internal/lanip"
 )
 
@@ -90,7 +91,24 @@ func renderContainerHosts(reg *config.SiteRegistry, hostIP, nginxIP string, serv
 		}
 	}
 	writeServiceDomains(&sb, nginxIP, serviceDomains)
+	// A service running on the host keeps its container name, now at the gateway.
+	for _, name := range hostServicesFn() {
+		fmt.Fprintf(&sb, "%s lerd-%s\n", hostIP, name)
+	}
 	return sb.String()
+}
+
+// hostServicesFn lists the services placed on the host; a seam for tests.
+var hostServicesFn = defaultHostServices
+
+func defaultHostServices() []string {
+	var out []string
+	for _, name := range config.ServicesOnHost() {
+		if hostservice.Supported(name) {
+			out = append(out, name)
+		}
+	}
+	return out
 }
 
 // writeServiceDomains adds the hostnames services are served on. An app reaches

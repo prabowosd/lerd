@@ -15,5 +15,7 @@ func TestMain(m *testing.M) {
 	// Builds must not pick up the added or distrusted roots of whoever runs the suite.
 	hostCAConfPath = os.DevNull
 	hostAddedCASources = nil
+	// A service the developer runs on the host must not leak into rendered hosts files.
+	hostServicesFn = func() []string { return nil }
 	os.Exit(m.Run())
 }

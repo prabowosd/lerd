@@ -53,6 +53,22 @@ A FrankenPHP site keeps its own container and is served by the host's nginx too.
 
 Homebrew's nginx is listed under **System → Tools** with the version Homebrew would upgrade it to, and its update runs `brew upgrade nginx` and restarts lerd's nginx. Podman is listed there too, for its version only.
 
+## Services on the host
+
+Redis can run on the host too, one service at a time and independent of where PHP runs:
+
+```bash
+lerd service runtime redis           # show where redis runs
+lerd service runtime redis native    # Homebrew's redis under launchd
+lerd service runtime redis container # back into its container
+```
+
+Native redis listens on exactly the address the container published (`127.0.0.1` and `::1` on the same port, 6379 unless you moved it with `lerd service port`), so no `.env` changes. It loads the same tuning file the container does (`~/.local/share/lerd/service-tuning/redis.conf`) and keeps its data in `~/.local/share/lerd/native-services/redis/data`, never in the container's data folder. Containers that still talk to redis by name, a FrankenPHP site or a shared FPM container, keep doing so: lerd points `lerd-redis` at the host gateway in their hosts file, and when the published port differs from the container port a relay inside the same launchd job carries `127.0.0.1:<container port>` to it. Where something else already holds that port the switch is refused, since containers would otherwise reach whatever holds it.
+
+The switch freezes writes, saves, stops the side it leaves (its data folder is left as it is) and starts the other on a copy. It is recorded only when every database holds the same number of keys without a TTL and no more keys with one (a TTL can lapse during the switch); anything else puts redis back where it was. Before the copy is loaded, the redis that will read it checks it with `redis-check-rdb`: going native that is Homebrew's, going back it is the container image's own. Homebrew carries no redis 7.4, so the host usually runs a newer major. A file a newer redis wrote that the container's version cannot read keeps redis on the host with that said, and `lerd service update redis` moves the container to a version that can. Going back sets the container's previous `dump.rdb` aside as `dump.rdb.before-native-<time>` before the host's data goes in. A redis running with `appendonly yes` is refused, since only `dump.rdb` is carried.
+
+The switch installs redis with Homebrew when it is missing, preferring a versioned formula that matches the container's image (`redis@7.4`, then `redis@7`) and taking the unversioned one otherwise. `lerd status`, `lerd doctor` and the dashboard show it as `redis v<version> (host)`.
+
 ## Installing and updating
 
 The builds are downloaded, not compiled here. Switching to the native runtime fetches whatever versions your sites run, verifying each against a published sha256, and `lerd use <version>` fetches one on demand:

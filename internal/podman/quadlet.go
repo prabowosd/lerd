@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/geodro/lerd/internal/config"
+	"github.com/geodro/lerd/internal/hostservice"
 	"github.com/geodro/lerd/internal/systemd"
 )
 
@@ -659,6 +660,10 @@ func WaitReady(service string, timeout time.Duration) error {
 			return cmd.Run() == nil
 		}
 	case "redis":
+		if hostservice.Active(service) {
+			probe = func() bool { return hostServicePing(service) == nil }
+			break
+		}
 		probe = func() bool {
 			cmd := execCommand(PodmanBin(), "exec", unit,
 				"redis-cli", "ping")
@@ -681,6 +686,20 @@ func WaitReady(service string, timeout time.Duration) error {
 		time.Sleep(100 * time.Millisecond)
 	}
 	return fmt.Errorf("%s did not become ready within %s", service, timeout)
+}
+
+// hostServicePing pings a service running on the host at the address its
+// container published.
+func hostServicePing(service string) error {
+	quadlet, err := hostservice.InstalledQuadlet(service)
+	if err != nil {
+		return err
+	}
+	addr, err := hostservice.Addr(quadlet)
+	if err != nil {
+		return err
+	}
+	return hostservice.Ping(addr)
 }
 
 // unitStatusCache memoises DBusActiveState calls for a short window so

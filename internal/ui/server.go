@@ -41,6 +41,7 @@ import (
 	"github.com/geodro/lerd/internal/feedback"
 	gitpkg "github.com/geodro/lerd/internal/git"
 	"github.com/geodro/lerd/internal/grouping"
+	"github.com/geodro/lerd/internal/hostservice"
 	"github.com/geodro/lerd/internal/lanip"
 	"github.com/geodro/lerd/internal/nativephp"
 	lerdNode "github.com/geodro/lerd/internal/node"
@@ -1682,6 +1683,18 @@ func resolvePresentation(name string, custom *config.CustomService) presentation
 // list rebuild so it is not re-read and an error cannot blank the card); pass
 // nil for a default preset or to have it loaded by name.
 // serviceVersion comes from the image, or from the server for one with no image.
+// serviceVersionFor is serviceVersion, reading the host's build for a service
+// placed on the host, marked the way status marks "nginx (host)".
+func serviceVersionFor(name, image string, custom *config.CustomService) string {
+	if hostservice.Active(name) {
+		if v := hostservice.Version(name, image); v != "" {
+			return "v" + v + " (host)"
+		}
+		return "(host)"
+	}
+	return serviceVersion(image, custom)
+}
+
 func serviceVersion(image string, custom *config.CustomService) string {
 	if custom != nil && custom.External != nil {
 		return custom.External.VersionLabel()
@@ -1782,7 +1795,7 @@ func buildServiceResponseWithPortList(services map[string]config.ServiceConfig, 
 		Name:              name,
 		Label:             pres.Label,
 		Status:            status,
-		Version:           serviceVersion(image, custom),
+		Version:           serviceVersionFor(name, image, custom),
 		EnvVars:           envMap,
 		Dashboard:         serviceops.WithDashboardPort(dashboardRaw, presetPorts, services[name]),
 		DashboardExternal: dashExternal,
@@ -1835,7 +1848,8 @@ func buildServiceResponseWithPortList(services map[string]config.ServiceConfig, 
 	// can show an "→ v8.4.3" badge. Stopped services also run the check so the
 	// user can pull a newer image without first starting the unit; the registry
 	// layer's 6h disk cache absorbs repeated lookups.
-	if avail := serviceUpdate(name); avail != nil {
+	// Homebrew updates a host service, not the image check.
+	if avail := serviceUpdate(name); avail != nil && !hostservice.Active(name) {
 		resp.UpdateStrategy = avail.Strategy
 		resp.UpdateAvailable = avail.Available
 		resp.LatestVersion = avail.LatestTag
