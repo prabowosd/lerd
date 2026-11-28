@@ -290,8 +290,11 @@ func TestSwitchServiceToContainer_newerFileStaysNative(t *testing.T) {
 	writeData(t, filepath.Join(r.ctrDir, "dump.rdb"), "CONTAINER")
 	writeData(t, filepath.Join(hostservice.DataDir("redis"), "dump.rdb"), "HOST")
 	r.imgCheck = errors.New("Can't handle RDB format version 13")
+	prevVer := svcRTHostVersionFn
+	t.Cleanup(func() { svcRTHostVersionFn = prevVer })
+	svcRTHostVersionFn = func(string, string) string { return "8.12.0" }
 	err := switchServiceToContainer("redis", io.Discard)
-	if err == nil || !strings.Contains(err.Error(), "lerd service update redis") || !strings.Contains(err.Error(), "still on the host") {
+	if err == nil || !strings.Contains(err.Error(), "lerd service update redis 8.12-alpine") || !strings.Contains(err.Error(), "still on the host") {
 		t.Fatalf("err = %v", err)
 	}
 	if !config.ServiceOnHost("redis") || r.up != "host" {
@@ -400,5 +403,14 @@ func TestServiceStatusLabel_saysWhereItRuns(t *testing.T) {
 	_ = config.SetServiceOnHost("redis", true)
 	if got := serviceStatusLabel("redis", "lerd-redis"); !strings.HasPrefix(got, "redis ") || !strings.HasSuffix(got, "(host)") {
 		t.Errorf("host redis labelled %q", got)
+	}
+}
+
+func TestUpdateHint(t *testing.T) {
+	if got := updateHint("redis", "8.0.2"); got != "lerd service update redis 8.0-alpine" {
+		t.Errorf("updateHint = %q", got)
+	}
+	if got := updateHint("redis", ""); got != "lerd service update redis <tag>" {
+		t.Errorf("updateHint unknown = %q", got)
 	}
 }

@@ -118,6 +118,7 @@ var (
 	svcRTCheckImageFn    = checkDataInImage
 	svcRTReadyTimeout    = 60 * time.Second
 	svcRTPortFreeTimeout = 20 * time.Second
+	svcRTHostVersionFn   = hostservice.Version
 	svcRTSleep           = time.Sleep
 	svcRTNow             = time.Now
 )
@@ -437,7 +438,7 @@ func switchServiceToContainer(name string, w io.Writer) error {
 	}
 	// The container's own redis decides whether it can read what the host wrote.
 	if err := svcRTCheckImageFn(image, saved); err != nil {
-		return backHome(fmt.Errorf("%w\nThe host's redis wrote a file the container's (%s) cannot read. Move the container to the host's version first (lerd service update %s), or stay native", err, image, name))
+		return backHome(fmt.Errorf("%w\nThe host's %s wrote a file the container's (%s) cannot read. Move the container to the host's version first (%s), or stay native", err, name, image, updateHint(name, svcRTHostVersionFn(name, image))))
 	}
 
 	stamp := svcRTNow().Format("20060102-150405")
@@ -536,4 +537,13 @@ func ensureHostServiceBinary(name, image string, w io.Writer) error {
 		return fmt.Errorf("installing %s failed (%v): brew install %s, then switch again", name, last, name)
 	}
 	return nil
+}
+
+// updateHint names the update that moves the container to the host's major.minor.
+func updateHint(name, hostVersion string) string {
+	parts := strings.Split(hostVersion, ".")
+	if len(parts) < 2 {
+		return "lerd service update " + name + " <tag>"
+	}
+	return "lerd service update " + name + " " + parts[0] + "." + parts[1] + "-alpine"
 }
