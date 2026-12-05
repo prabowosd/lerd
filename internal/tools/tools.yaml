@@ -3,14 +3,14 @@
 # pin is fixable for every install here, without a binary release.
 tools:
   composer:
-    version: "2.11.1"
+    version: "2.11.3"
     url: https://getcomposer.org/download/{version}/composer.phar
   # mise is signed and notarized under a stable Developer ID, so macOS keeps a
   # Files and Folders grant across version bumps where fnm, which ships
   # unsigned, loses it on every pin (#1906). Only installed when the host has no
   # mise of its own.
   mise:
-    version: v2026.11.0
+    version: v2026.12.3
     url: https://github.com/jdx/mise/releases/download/{version}/{asset}
     assets:
       linux/amd64: mise-{version}-linux-x64.tar.gz
@@ -18,10 +18,10 @@ tools:
       darwin/amd64: mise-{version}-macos-x64.tar.gz
       darwin/arm64: mise-{version}-macos-arm64.tar.gz
     digests:
-      linux/amd64: cf48795ee2cb3f8822ba0ed4b45d729b791fe0c984baf6080ebb7b0c1ba23119
-      linux/arm64: 92f90c094b6eab2dcdbc46f2b977a78bba82a9311fe0c592c17e403a8d0ec621
-      darwin/amd64: 8d5caf1b2a2ea6064795274c6a52c9d8f57c0924485a5a97238a3a571bd43566
-      darwin/arm64: 9c3678b20515f091208b3a2a9900bbc5ab7f228a1c5893849f0f2939b1829df3
+      linux/amd64: 6bf81f3b5697e84af967aa94ebce9cc848ef5f1975216f19c1f211c6f476a172
+      linux/arm64: a6233fc2a0bec749f10c578c565c1c5a6418b34e905724b671288f69ab3dd21d
+      darwin/amd64: cc9e11554fc3ea92e6613087759d96eb34220868df14121784d8ae2018e000c4
+      darwin/arm64: 133fb88f530eb3a3e2a7637f5a568c7ea5b683c7a49f391be39fcb8f4b3e98c7
   fnm:
     version: v1.39.0
     url: https://github.com/Schniz/fnm/releases/download/{version}/{asset}
